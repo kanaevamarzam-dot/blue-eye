@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>blue_eye.py</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0c0c10;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;font:10px/15px monospace;color:#dde;touch-action:none}
+#tab{padding:9px 12px;background:#17171d;font-size:12px;border-bottom:1px solid #26262e}
+.code{flex:1;overflow:hidden;white-space:pre;padding:6px 0;min-height:0}
+.code i{display:inline-block;width:30px;text-align:right;margin-right:10px;color:#555;font-style:normal}
+b{color:#c586c0;font-weight:normal}em{color:#6a9955;font-style:normal}s{color:#4ec9b0;text-decoration:none}
+canvas{width:100%;aspect-ratio:4/3;border-top:14px solid #eee;background:#030818;flex:none}
+#bot{padding:8px 12px;border-top:1px solid #26262e;color:#777}
+</style></head><body>
+<div id="tab">● blue_eye.py ×</div>
+<div class="code" id="a"></div>
+<canvas id="c" width="640" height="480"></canvas>
+<div class="code" id="d"></div>
+<div id="bot">Problems  Output  <span style="color:#fff">Debug Console</span>  Terminal</div>
+<script>
+const show=(id,n,src)=>document.getElementById(id).innerHTML=src.split('\n').map((l,i)=>'<i>'+(n+i)+'</i>'+l.replace(/(#.*)|\b(class|def|return|if|import|from)\b|\b(self)\b/g,(m,c,k)=>c?'<em>'+m+'</em>':k?'<b>'+m+'</b>':'<s>'+m+'</s>')).join('\n');
+show('a',56,`class ReferenceTrack:
+    def __init__(self):
+        # zero tangents keep each blink peak
+        left = np.vstack((rates[-1], rates))
+        right = np.vstack((rates, rates[0]))
+        self.tangents = np.zeros_like(self.poses)
+
+    def sample(self, elapsed):
+        t = elapsed % self.times[-1]
+        i = bisect_right(self.times, t) - 1
+        span = self.times[i + 1] - self.times[i]
+        return self.poses[i], span`);
+show('d',113,`class Movement:
+    def __init__(self):
+        self.x, self.y = Axis(-0.1), Axis(-0.05)
+        self.elapsed = 0.0
+        self.gaze = (self.x.value, self.y.value)
+        self.next_fixation = 1.1
+        self.pointer = self.gaze
+        self.attention = 0.0
+        self.closure = 0.0
+        self.last_blink = -math.inf`);
+
+const W=640,H=480,CW=5,CH=7,cols=W/CW,rows=H/CH|0;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+// рисуем глаз плавно, потом превращаем в символы
+const src=make(W,H),g=src.getContext('2d',{willReadFrequently:true});
+const R=Math.random,TAU=Math.PI*2,S=Math.sin,C=Math.cos;
+const chars='01#$%&@=+*<>/XKZ8';
+const GL=[...chars].map(ch=>{const x=make(CW,CH).getContext('2d',{willReadFrequently:true});
+  x.font='bold 8px monospace';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.fillText(ch,CW/2,CH/2+.5);
+  const d=x.getImageData(0,0,CW,CH).data;return Array.from({length:CW*CH},(_,i)=>d[i*4+3]>60)});
+const fib=Array.from({length:260},(_,i)=>({a:i/260*TAU+R()*.03,r:52+R()*30,l:30+R()*55,w:1+R()*2.5,c:R()}));
+const veins=Array.from({length:26},(_,i)=>{const side=i%2?1:-1;let x=320+side*(260-R()*30),y=235+(R()-.5)*90,p=[[x,y]];
+  for(let k=0;k<7;k++){x-=side*(8+R()*12);y+=(R()-.5)*18;p.push([x,y])}return p});
+const dots=Array.from({length:2600},()=>{let x=R()*W,y=R()*H;if(R()<.6)y=H-Math.pow(R(),1.8)*(150+90*S(x/47)*S(x/19));
+  return[x,y,1+R()*5,R()]});
+const rays=Array.from({length:420},()=>({a:R()*TAU,r:56+R()*50,l:8+R()*30,c:R()}));
+const rain=Array.from({length:45},()=>({x:R()*W,v:60+R()*160,y:R()*H,n:40+R()*110}));
+const bez=(u,a,b,c,d)=>{const v=1-u;return v*v*v*a+3*v*v*u*b+3*v*u*u*c+u*u*u*d};
+function lids(o){
+  g.beginPath();g.moveTo(40,250);
+  g.bezierCurveTo(170,250-165*o,420,250-190*o,600,235);
+  g.bezierCurveTo(450,250+120*o+10,200,250+150*o+10,40,250);
+}
+function eye(t,lx,ly,o){
+  g.fillStyle='#04102a';g.fillRect(0,0,W,H);
+  for(const [x,y,s,c] of dots){g.fillStyle=S(t*2+c*40)>.93?'#bfe8ff':c<.5?'#0e3a8a':c<.85?'#1c66c8':'#4fb4ff';g.fillRect(x,y,s*1.6,s)}
+  g.lineJoin='round';
+  lids(o);g.strokeStyle='#02050f';g.lineWidth=52;g.stroke();
+  g.save();lids(o);g.clip();
+  let q=g.createRadialGradient(320,240,60,320,240,290);
+  q.addColorStop(0,'#eef6ff');q.addColorStop(.55,'#a9bfdc');q.addColorStop(1,'#1a2440');
+  g.fillStyle=q;g.fillRect(0,0,W,H);
+  g.strokeStyle='#4a3a7088';g.lineWidth=2;
+  for(const p of veins){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
+  const x=320+lx,y=236+ly;
+  q=g.createRadialGradient(x,y,35,x,y,132);
+  q.addColorStop(0,'#08306e');q.addColorStop(.35,'#1479e0');q.addColorStop(.68,'#58d4ff');q.addColorStop(.88,'#1668c8');q.addColorStop(1,'#03112e');
+  g.fillStyle=q;g.beginPath();g.arc(x,y,132,0,TAU);g.fill();
+  for(const f of fib){g.strokeStyle=f.c<.45?'#a8ecffaa':f.c<.75?'#0a3f9acc':'#35b8ffaa';g.lineWidth=f.w;g.beginPath();
+    g.moveTo(x+C(f.a)*f.r,y+S(f.a)*f.r);g.lineTo(x+C(f.a+.04)*Math.min(125,f.r+f.l),y+S(f.a+.04)*Math.min(125,f.r+f.l));g.stroke()}
+  g.fillStyle='#01030a';g.beginPath();g.arc(x+lx*.08,y+ly*.08,54+S(t*1.3)*5,0,TAU);g.fill();
+  q=g.createRadialGradient(x-14,y-10,2,x-14,y-10,20);q.addColorStop(0,'#fff');q.addColorStop(.6,'#fff');q.addColorStop(1,'#fff0');
+  g.fillStyle=q;g.beginPath();g.arc(x-14,y-10,20,0,TAU);g.fill();
+  q=g.createLinearGradient(0,250-140*o,0,250);q.addColorStop(0,'#000c');q.addColorStop(1,'#0000');
+  g.fillStyle=q;g.fillRect(0,0,W,H);
+  g.restore();
+  lids(o);g.strokeStyle='#2d6fd0';g.lineWidth=3;g.stroke();
+  // цифровой дождь вокруг глаза
+  g.save();g.beginPath();g.rect(0,0,W,H);
+  g.moveTo(40,250);g.bezierCurveTo(170,250-165*o,420,250-190*o,600,235);
+  g.bezierCurveTo(450,260+120*o,200,260+150*o,40,250);g.clip('evenodd');
+  for(const d of rain){const ry=(d.y+t*d.v)%(H+d.n)-d.n,v=g.createLinearGradient(0,ry,0,ry+d.n);
+    v.addColorStop(0,'#0a60ff00');v.addColorStop(1,'#7fe8ffcc');g.fillStyle=v;g.fillRect(d.x,ry,5,d.n)}
+  g.restore();
+  // радужка и блики
+  g.save();lids(o);g.clip();
+  g.globalCompositeOperation='lighter';g.lineWidth=2;
+  for(const f of rays){const a=f.a+S(t*.8+f.r)*.02;g.strokeStyle=f.c<.6?'#1060a0':f.c<.93?'#20b0d0':'#90a040';
+    g.beginPath();g.moveTo(x+C(a)*f.r,y+S(a)*f.r);g.lineTo(x+C(a)*Math.min(122,f.r+f.l),y+S(a)*Math.min(122,f.r+f.l));g.stroke()}
+  g.globalCompositeOperation='source-over';
+  g.strokeStyle='#010a22';g.lineWidth=11;g.beginPath();g.arc(x,y,131,0,TAU);g.stroke();
+  g.fillStyle='#fff';g.beginPath();g.ellipse(x-32,y-36,17,11,-.6,0,TAU);g.fill();
+  g.beginPath();g.arc(x+44,y+38,6,0,TAU);g.fill();
+  g.fillStyle='#c0606a';g.beginPath();g.ellipse(66,252,26,11,.15,0,TAU);g.fill();
+  g.restore();
+  // складка века
+  g.lineCap='round';g.strokeStyle='#3b7fd8';g.lineWidth=7;
+  g.beginPath();g.moveTo(75,205-30*o);g.bezierCurveTo(200,250-215*o-35,430,250-245*o-25,590,190);g.stroke();
+  // ресницы
+  for(let i=0;i<70;i++){
+    const u=.04+i/70*.93,px=bez(u,40,170,420,600),top=bez(u,250,250-165*o,250-190*o,235),
+      low=bez(u,250,250+150*o+10,250+120*o+10,235),len=(30+28*S(u*3.14))*(.75+(i*37%11)/22),dx=(u-.42)*70;
+    g.strokeStyle=i%3?'#3f8cf0':'#a8dcff';g.lineWidth=5;g.beginPath();g.moveTo(px,top);
+    g.quadraticCurveTo(px+dx*.3,top-len*.8*o+len*.3*(1-o),px+dx,top-len*(o*1.7-.7));g.stroke();
+    if(i%2){g.lineWidth=3;g.beginPath();g.moveTo(px,low);g.quadraticCurveTo(px+dx*.2,low+len*.3,px+dx*.6,low+len*.42);g.stroke()}
+  }
+  // полоса сканера
+  g.fillStyle='#6fe0ff30';g.fillRect(0,(t*110)%H,W,12);
+}
+const out=ctx.createImageData(W,H),buf=new Uint32Array(out.data.buffer);
+const seed=Uint8Array.from({length:cols*rows},()=>R()*GL.length);
+let lx=0,ly=0,tx=0,ty=0,next=1,blink=2.5,glitch=3,touch=0;
+const look=e=>{const r=cv.getBoundingClientRect();
+  tx=Math.max(-90,Math.min(90,(e.clientX-r.left-r.width/2)*.6));
+  ty=Math.max(-35,Math.min(35,(e.clientY-r.top-r.height/2)*.3));touch=performance.now()};
+addEventListener('pointerdown',e=>{look(e);glitch=performance.now()/1000});
+addEventListener('pointermove',look);
+function frame(ms){
+  const t=ms/1000;
+  if(t>next&&ms-touch>2000){tx=(R()-.5)*150;ty=(R()-.5)*44;next=t+.7+R()*1.8}
+  lx+=(tx-lx)*.18;ly+=(ty-ly)*.18;
+  let o=1;const b=(t-blink)/.32;
+  if(b>0&&b<1)o=Math.max(.02,Math.abs(1-b*2));if(b>=1)blink=t+2+R()*3;
+  const bad=t>glitch&&t<glitch+.45;if(t>glitch+.45)glitch=t+2.5+R()*3;
+  eye(t,lx,ly,o);
+  const d=g.getImageData(0,0,W,H).data;
+  buf.fill(0xff180803);
+  let shift=0;
+  for(let r=0;r<rows;r++){
+    if(bad&&r%4==0)shift=R()<.5?((R()-.5)*18|0):0;
+    for(let c=0;c<cols;c++){
+      const sx=Math.max(0,Math.min(cols-1,c+shift)),i=((r*CH+3)*W+sx*CW+2)*4;
+      let cr=d[i],cg=d[i+1],cb=d[i+2];
+      if(shift&&R()<.3){cg=Math.min(255,cg+110);cr=R()<.3?220:cr}
+      const k=r*cols+c;if(R()<.004)seed[k]=R()*GL.length;
+      const m=GL[seed[k]],front=(255<<24|Math.min(255,cb*1.25+12)<<16|Math.min(255,cg*1.2+6)<<8|Math.min(255,cr*1.15))>>>0,
+        back=(255<<24|(cb*.7)<<16|(cg*.7)<<8|cr*.7)>>>0;
+      let p=r*CH*W+c*CW,n=0;
+      for(let y=0;y<CH;y++,p+=W)for(let x=0;x<CW;x++)buf[p+x]=m[n++]?front:back;
+    }
+  }
+  ctx.putImageData(out,0,0);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>
